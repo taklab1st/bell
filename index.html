@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>発表ベル</title>
+  <meta name="description" content="学会発表のタイムキープ用ベル。設定した時間に自動でベルが鳴ります（第 n ベルは n 回）。ベルの絵のクリック・タップ、Space キー、B キーでいつでも鳴らせます。">
+  <meta name="theme-color" content="#0e1114">
+  <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="発表ベル">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="idle">
+  <div id="flash" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="app">
+    <section class="stage" aria-label="タイマー">
+      <header class="topbar">
+        <h1 class="brand">発表ベル</h1>
+        <button id="focusBtn" class="small" type="button" aria-pressed="false">大きく表示</button>
+      </header>
+
+      <div class="stage-main">
+        <div class="clock">
+          <div class="clock-label" id="clockLabel">経過時間</div>
+          <div class="clock-time" id="clockTime">00:00</div>
+          <div class="clock-sub" id="clockSub"></div>
+        </div>
+
+        <div class="timeline" aria-hidden="true">
+          <div class="timeline-fill" id="timelineFill"></div>
+          <div class="timeline-markers" id="timelineMarkers"></div>
+        </div>
+
+        <div class="controls">
+          <button id="startBtn" class="primary" type="button">スタート</button>
+          <button id="resetBtn" type="button">リセット</button>
+        </div>
+
+        <div class="bell-wrap">
+          <button id="bellBtn" class="bell" type="button" aria-label="ベルを1回鳴らす">
+            <svg class="bell-svg" viewBox="0 0 200 170" aria-hidden="true" focusable="false">
+              <defs>
+                <radialGradient id="g-dome" cx="0.36" cy="0.3" r="0.85">
+                  <stop offset="0" stop-color="#fff7d6"/>
+                  <stop offset="0.3" stop-color="#f6cf63"/>
+                  <stop offset="0.7" stop-color="#cf9a26"/>
+                  <stop offset="1" stop-color="#8f600f"/>
+                </radialGradient>
+                <linearGradient id="g-metal" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#f4f6f8"/>
+                  <stop offset="1" stop-color="#8e969f"/>
+                </linearGradient>
+                <linearGradient id="g-base" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#4a515b"/>
+                  <stop offset="1" stop-color="#1c1f24"/>
+                </linearGradient>
+              </defs>
+              <g class="waves" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+                <path class="wave w1" d="M26 86 Q14 106 26 126"/>
+                <path class="wave w2" d="M12 72 Q-4 106 12 140"/>
+                <path class="wave w1" d="M174 86 Q186 106 174 126"/>
+                <path class="wave w2" d="M188 72 Q204 106 188 140"/>
+              </g>
+              <g class="plunger">
+                <rect x="95" y="34" width="10" height="44" rx="3" fill="url(#g-metal)"/>
+                <ellipse cx="100" cy="33" rx="17" ry="8" fill="url(#g-metal)"/>
+                <ellipse cx="100" cy="31" rx="11" ry="3.5" fill="#ffffff" opacity="0.55"/>
+              </g>
+              <g class="dome">
+                <path d="M34 140 A66 66 0 0 1 166 140 Z" fill="url(#g-dome)"/>
+                <path d="M56 116 A48 48 0 0 1 90 83" fill="none" stroke="#fffbe8" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+              </g>
+              <rect x="16" y="136" width="168" height="24" rx="9" fill="url(#g-base)"/>
+              <rect x="24" y="139" width="152" height="4" rx="2" fill="#ffffff" opacity="0.14"/>
+            </svg>
+          </button>
+          <p class="bell-hint">
+            <span class="only-pointer">ベルをクリック、または <kbd>Space</kbd>・<kbd>B</kbd> キーで鳴らす</span>
+            <span class="only-touch">ベルをタップすると鳴ります</span>
+          </p>
+          <button id="toSettings" class="to-settings" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" id="settings" aria-label="設定">
+      <section>
+        <h2>ベルの時間</h2>
+        <p class="note">スタートからの経過時間です。第 n ベルでは n 回鳴ります。</p>
+        <ol class="bell-list" id="bellList"></ol>
+        <p id="orderWarn" class="note warn-text" hidden></p>
+        <button id="addBell" class="add" type="button">＋ ベルを追加</button>
+      </section>
+
+      <section>
+        <h2>音と表示</h2>
+        <div class="setting">
+          <label for="volume">音量</label>
+          <input type="range" id="volume" min="0" max="100" step="1">
+          <output id="volumeOut" for="volume"></output>
+        </div>
+        <div class="setting">
+          <label for="gap">鳴らす間隔</label>
+          <input type="range" id="gap" min="30" max="120" step="5">
+          <output id="gapOut" for="gap"></output>
+        </div>
+        <div class="setting">
+          <label for="tone">音色</label>
+          <select id="tone"></select>
+          <button id="toneTest" class="icon-btn" type="button" title="試し鳴らし" aria-label="音色を試し鳴らし">▶</button>
+        </div>
+        <div class="setting setting-wide">
+          <span class="setting-label" id="viewLabel">大きな表示</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="viewLabel">
+            <label><input type="radio" name="view" value="elapsed"><span>経過時間</span></label>
+            <label><input type="radio" name="view" value="next"><span>次のベルまで</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>使い方</h2>
+        <ul class="help">
+          <li>「スタート」を押すと計測が始まり、設定した時間に自動でベルが鳴ります。</li>
+          <li>ベルの絵をクリック（タップ）すると、計測中でもいつでも 1 回鳴らせます。</li>
+          <li class="only-pointer">キーボード：<kbd>Space</kbd>・<kbd>B</kbd> ベル ／ <kbd>S</kbd> スタート・一時停止 ／ <kbd>R</kbd> リセット ／ <kbd>F</kbd> 大きく表示</li>
+          <li>本番の前に、▶ で試し鳴らしをして音量を確かめてください。iPhone はマナーモード（消音）でも鳴るようにしています。</li>
+          <li>スマホでは、計測中にほかのアプリへ切り替えないでください（ブラウザが止まり、ベルが鳴らなくなります）。</li>
+          <li>ホーム画面に追加するとアプリのように使えます。一度開いたあとは、ネットにつながらない会場でも動きます。</li>
+        </ul>
+        <p class="status" id="wakeStatus"></p>
+        <button id="resetSettings" class="link" type="button">設定を初期状態に戻す</button>
+      </section>
+    </aside>
+  </div>
+
+  <button id="audioWarn" class="warn-banner" type="button" hidden>音が止まっています。ここをタップ（クリック）すると鳴るようになります</button>
+
+  <script src="app.js"></script>
+</body>
+</html>
