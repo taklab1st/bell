@@ -26,8 +26,10 @@
   };
   const CUSTOM = 'custom';
   const DEFAULTS = Object.freeze({
-    preset: 'sotsuken', customBells: [480, 600, 720], volume: 0.85, gap: 0.6, tone: 'desk', view: 'elapsed',
+    preset: 'sotsuken', customBells: [180, 300, 420], volume: 0.85, gap: 0.6, tone: 'desk', view: 'elapsed',
   });
+  // 前の版のカスタムの初期値。保存されたカスタムがこれと同じなら、手で変えていないとみなして新しい初期値にする
+  const OLD_DEFAULT_CUSTOM = [480, 600, 720];
 
   // 音色：基本周波数 f0 と、倍音 [周波数比, 大きさ, 減衰の時定数(秒)]
   const TONES = {
@@ -87,7 +89,7 @@
     }
     const out = defaultSettings();
     const cb = cleanBells(s.customBells);
-    if (cb.length) out.customBells = cb;
+    if (cb.length && cb.join() !== OLD_DEFAULT_CUSTOM.join()) out.customBells = cb;
     if (s.preset === CUSTOM || PRESETS[s.preset]) out.preset = s.preset;
     out.bells = (out.preset === CUSTOM ? out.customBells : PRESETS[out.preset].bells).slice();
     if (Number.isFinite(s.volume)) out.volume = clamp(s.volume, 0, 1);
@@ -146,10 +148,10 @@
   }
 
   // ベルを 1 回打つ音を、時刻 t に予約する
-  // 余韻の長さ：打ってから STRIKE_HOLD 秒は鳴らし、そのあと時定数 STRIKE_RELEASE 秒で素早く消す
-  // （0.6 秒ほどでほぼ無音。手でベルを押さえて止めたような音）
-  const STRIKE_HOLD = 0.28;
-  const STRIKE_RELEASE = 0.07;
+  // 余韻の長さ：打ってから STRIKE_HOLD 秒は自然に減衰させながら鳴らし、そのあと時定数 STRIKE_RELEASE 秒で消す
+  // （1 回あたり約 2 秒鳴って、そのあと無音になる）
+  const STRIKE_HOLD = 1.3;
+  const STRIKE_RELEASE = 0.15;
   const STRIKE_END = STRIKE_HOLD + STRIKE_RELEASE * 8;
 
   function buildStrike(ctx, dest, t, tone, noise) {
