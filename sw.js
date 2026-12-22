@@ -1,6 +1,6 @@
 /* 発表ベル — オフラインでも開けるようにする Service Worker
  * ネットにつながるときは常に最新版を取りに行き（3 秒で諦める）、つながらないときは保存した版を使う。 */
-const CACHE = 'presentation-bell-v3';
+const CACHE = 'presentation-bell-v4';
 const ASSETS = [
   './',
   './index.html',

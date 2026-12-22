@@ -16,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="発表ベル">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body data-state="idle">
   <div id="flash" aria-hidden="true"></div>
@@ -44,6 +44,7 @@
         <div class="controls">
           <button id="startBtn" class="primary" type="button">スタート</button>
           <button id="resetBtn" type="button">リセット</button>
+          <button id="adjustBtn" type="button" title="途中の時間から計測する（T キー）">時間合わせ</button>
         </div>
 
         <div class="bell-wrap">
@@ -134,7 +135,8 @@
         <ul class="help">
           <li>「スタート」を押すと計測が始まり、設定した時間に自動でベルが鳴ります。</li>
           <li>ベルの絵をクリック（タップ）すると、計測中でもいつでも 1 回鳴らせます。</li>
-          <li class="only-pointer">キーボード：<kbd>Space</kbd>・<kbd>B</kbd> ベル ／ <kbd>S</kbd> スタート・一時停止 ／ <kbd>R</kbd> リセット ／ <kbd>F</kbd> 大きく表示</li>
+          <li>スタートを押し忘れたときは「時間合わせ」で、発表が始まってからの時間を入れて、そこから計測できます（それより前のベルは鳴らしません）。</li>
+          <li class="only-pointer">キーボード：<kbd>Space</kbd>・<kbd>B</kbd> ベル ／ <kbd>S</kbd> スタート・一時停止 ／ <kbd>R</kbd> リセット ／ <kbd>T</kbd> 時間合わせ ／ <kbd>F</kbd> 大きく表示</li>
           <li>本番の前に、▶ で試し鳴らしをして音量を確かめてください。iPhone はマナーモード（消音）でも鳴るようにしています。</li>
           <li>スマホでは、計測中にほかのアプリへ切り替えないでください（ブラウザが止まり、ベルが鳴らなくなります）。</li>
           <li>ホーム画面に追加するとアプリのように使えます。一度開いたあとは、ネットにつながらない会場でも動きます。</li>
@@ -145,8 +147,30 @@
     </aside>
   </div>
 
+  <dialog id="adjustDialog" class="adjust" aria-labelledby="adjustTitle">
+    <form id="adjustForm" method="dialog">
+      <h2 id="adjustTitle" tabindex="-1" autofocus>時間を合わせる</h2>
+      <p class="note">発表が始まってからの時間を入れてください。その時間から計測します。それより前のベルは鳴らしません。</p>
+      <div class="adjust-time">
+        <input id="adjMm" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="2" aria-label="分"><span>分</span>
+        <input id="adjSs" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="2" aria-label="秒"><span>秒</span>
+      </div>
+      <div class="adjust-steps">
+        <button type="button" data-step="-60">−1分</button>
+        <button type="button" data-step="-10">−10秒</button>
+        <button type="button" data-step="10">+10秒</button>
+        <button type="button" data-step="60">+1分</button>
+      </div>
+      <p class="note adjust-now" id="adjNow"></p>
+      <div class="adjust-actions">
+        <button id="adjCancel" type="button">やめる</button>
+        <button id="adjApply" class="primary" type="submit">この時間からスタート</button>
+      </div>
+    </form>
+  </dialog>
+
   <button id="audioWarn" class="warn-banner" type="button" hidden>音が止まっています。ここをタップ（クリック）すると鳴るようになります</button>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

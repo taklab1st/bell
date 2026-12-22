@@ -341,6 +341,8 @@
     tone: $('tone'), toneTest: $('toneTest'), audioWarn: $('audioWarn'), wakeStatus: $('wakeStatus'),
     resetSettings: $('resetSettings'), flash: $('flash'), toast: $('toast'),
     preset: $('preset'), presetQuick: $('presetQuick'), settings: $('settings'),
+    adjustBtn: $('adjustBtn'), adjust: $('adjustDialog'), adjustForm: $('adjustForm'),
+    adjMm: $('adjMm'), adjSs: $('adjSs'), adjNow: $('adjNow'), adjApply: $('adjApply'), adjCancel: $('adjCancel'),
   };
 
   // ===== 操作 =====
@@ -372,6 +374,74 @@
     tick();
   }
   function toggleStart() { if (timer.running) pause(); else start(); }
+
+  // 経過時間を指定の秒数にする（スタートの押し忘れ・計測のずれを直す）。
+  // その時間より前のベルは「済み」にして鳴らさない。計測中なら計測を続ける
+  function setElapsed(sec) {
+    sec = clamp(Math.round(sec), 0, MAX_SEC);
+    cancelPending(true);
+    if (timer.running) timer.startedAt = Date.now() - sec * 1000;
+    else timer.pausedAt = sec;
+    fired = settings.bells.map((t) => t < sec);
+    played = fired.slice();
+    needsSchedule = true;
+    saveTimer();
+    tick();
+  }
+
+  // ===== 時間合わせの画面 =====
+  const adjValue = () => clamp((parseInt(el.adjMm.value || '0', 10) || 0) * 60 + (parseInt(el.adjSs.value || '0', 10) || 0), 0, MAX_SEC);
+  function setAdjValue(sec) {
+    sec = clamp(sec, 0, MAX_SEC);
+    el.adjMm.value = String(Math.floor(sec / 60));
+    el.adjSs.value = pad2(sec % 60);
+  }
+  function openAdjust() {
+    if (el.adjust.open) return;
+    setAdjValue(Math.floor(elapsed()));
+    setText(el.adjApply, timer.running ? 'この時間に合わせる' : 'この時間からスタート');
+    renderAdjustNow(elapsed());
+    if (typeof el.adjust.showModal === 'function') el.adjust.showModal();
+    else el.adjust.setAttribute('open', '');
+    // PC では分の欄をすぐ入力できるようにする（スマホではキーボードが勝手に出ないようにする）
+    if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      el.adjMm.focus();
+      el.adjMm.select();
+    }
+  }
+  function closeAdjust() {
+    if (typeof el.adjust.close === 'function') el.adjust.close();
+    else el.adjust.removeAttribute('open');
+  }
+  function renderAdjustNow(e) {
+    setText(el.adjNow, `いまの経過時間：${fmt(e)}${timer.running ? '（計測中）' : '（止まっています）'}`);
+  }
+  el.adjustBtn.addEventListener('click', openAdjust);
+  el.adjCancel.addEventListener('click', closeAdjust);
+  // 画面の外側（暗い部分）を押したら閉じる。内側の余白を押しても閉じないよう、押した位置で判定する
+  el.adjust.addEventListener('click', (ev) => {
+    if (ev.target !== el.adjust || !ev.clientX && !ev.clientY) return;
+    const r = el.adjust.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) closeAdjust();
+  });
+  for (const b of el.adjust.querySelectorAll('[data-step]')) {
+    b.addEventListener('click', () => setAdjValue(adjValue() + Number(b.dataset.step)));
+  }
+  for (const inp of [el.adjMm, el.adjSs]) {
+    inp.addEventListener('input', () => {
+      const v = toHalfWidth(inp.value).replace(/\D/g, '').slice(0, 2);
+      if (v !== inp.value) inp.value = v;
+    });
+    inp.addEventListener('focus', () => inp.select());
+  }
+  el.adjustForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const sec = adjValue();
+    const wasRunning = timer.running;
+    setElapsed(sec);
+    if (!wasRunning) start();
+    closeAdjust();
+  });
   function requestReset() {
     if (timer.running && !window.confirm('計測中です。リセットしますか？')) return;
     reset();
@@ -523,6 +593,7 @@
     setText(el.startBtn, timer.running ? '一時停止' : (e > 0 ? '再開' : 'スタート'));
     el.startBtn.classList.toggle('is-running', timer.running);
     el.resetBtn.disabled = !timer.running && e === 0;
+    if (el.adjust.open) renderAdjustNow(e);
 
     // 計測中なのに音が出せない状態が続いたら知らせる
     const down = timer.running && !audio.running();
@@ -780,13 +851,16 @@
       if (!ev.repeat) manualRing();
       return;
     }
-    if (isTypingTarget(ev.target)) return;
+    if (el.adjust.open || isTypingTarget(ev.target)) return;
     if (code === 'KeyS' || key === 's' || key === 'S') {
       ev.preventDefault();
       if (!ev.repeat) toggleStart();
     } else if (code === 'KeyR' || key === 'r' || key === 'R') {
       ev.preventDefault();
       if (!ev.repeat) requestReset();
+    } else if (code === 'KeyT' || key === 't' || key === 'T') {
+      ev.preventDefault();
+      if (!ev.repeat) openAdjust();
     } else if (code === 'KeyF' || key === 'f' || key === 'F') {
       ev.preventDefault();
       if (!ev.repeat) setFocus(!document.body.classList.contains('focus'));

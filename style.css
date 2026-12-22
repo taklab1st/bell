@@ -201,8 +201,53 @@ body[data-state="paused"] .clock-time { animation: pulse 1.6s ease-in-out infini
 }
 
 /* ---------- 操作ボタン ---------- */
-.controls { display: flex; gap: 12px; width: min(100%, 440px); }
-.controls button { flex: 1; min-height: 54px; font-size: 1.15rem; }
+.controls { display: flex; gap: 10px; width: min(100%, 520px); }
+.controls button { flex: 1; min-height: 54px; font-size: 1.15rem; padding: 0 10px; white-space: nowrap; }
+.controls #startBtn { flex: 1.35; }
+.controls #adjustBtn { font-size: 1rem; }
+@media (max-width: 360px) {
+  .controls { gap: 8px; }
+  .controls button { font-size: 1rem; padding: 0 6px; }
+  .controls #adjustBtn { font-size: .9rem; }
+}
+
+/* ---------- 時間合わせの画面 ---------- */
+.adjust {
+  width: min(92vw, 420px);
+  padding: 20px 20px 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+.adjust::backdrop { background: rgba(0, 0, 0, .62); }
+.adjust h2 { margin: 0 0 6px; font-size: 1.2rem; outline: none; }
+.adjust-time { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 14px 0 12px; color: var(--muted); }
+.adjust-time input {
+  width: 2.6em;
+  padding: 6px 2px;
+  font: inherit;
+  font-size: 2.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.adjust-time input:focus { outline: 2px solid #7cc4ff; outline-offset: 1px; }
+.adjust-time span { font-size: 1.05rem; margin-right: 6px; }
+.adjust-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.adjust-steps button { min-height: 44px; padding: 0; font-size: .98rem; font-variant-numeric: tabular-nums; }
+.adjust .adjust-now { text-align: center; margin: 16px 0 16px; font-variant-numeric: tabular-nums; }
+.adjust-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.adjust-actions button { padding: 0 12px; font-size: 1rem; white-space: nowrap; }
+@media (max-width: 380px) {
+  .adjust-actions { grid-template-columns: 1fr; }
+  .adjust-actions .primary { order: -1; }
+}
 
 /* ---------- ベル ---------- */
 .bell-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; }
