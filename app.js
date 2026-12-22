@@ -11,14 +11,23 @@
   'use strict';
 
   // ===== 定数 =====
-  const STORE_SETTINGS = 'presentationBell.settings.v1';
+  const STORE_SETTINGS = 'presentationBell.settings.v2';
+  const STORE_SETTINGS_OLD = 'presentationBell.settings.v1';   // 前の版（音量などだけ引き継ぐ）
   const STORE_TIMER = 'presentationBell.timer.v1';
   const MAX_BELLS = 10;
   const MAX_SEC = 99 * 60 + 59;
   const LATE_TOLERANCE = 3;   // 秒。音が止まっていて遅れたベルは、この秒数以内の遅れなら遅れてでも鳴らす
   const DRIFT_LIMIT = 0.15;   // 秒。音の時計と実時間のずれがこれを超えたら予約し直す
   const PHASE_COLORS = ['#eef1f5', '#ffd166', '#ff8f3f', '#ff4d6d', '#c77dff', '#4cc9f0'];
-  const DEFAULTS = Object.freeze({ bells: [600, 720, 900], volume: 0.85, gap: 0.6, tone: 'desk', view: 'elapsed' });
+  // プルダウンで選べる時間の設定（秒）。ここに足せば選択肢が増える
+  const PRESETS = {
+    sotsuken: { name: '卒研発表用設定', bells: [480, 600, 720] },
+    shushi: { name: '修士研究発表用設定', bells: [600, 720, 900] },
+  };
+  const CUSTOM = 'custom';
+  const DEFAULTS = Object.freeze({
+    preset: 'sotsuken', customBells: [480, 600, 720], volume: 0.85, gap: 0.6, tone: 'desk', view: 'elapsed',
+  });
 
   // 音色：基本周波数 f0 と、倍音 [周波数比, 大きさ, 減衰の時定数(秒)]
   const TONES = {
@@ -58,15 +67,29 @@
   }
 
   // ===== 設定の読み書き =====
+  const readJSON = (key) => {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; }
+  };
+  const cleanBells = (arr) => (Array.isArray(arr)
+    ? arr.slice(0, MAX_BELLS).map(Number).filter(Number.isFinite).map((v) => clamp(Math.round(v), 0, MAX_SEC))
+    : []);
+  const presetBells = (key) => (key === CUSTOM ? settings.customBells : PRESETS[key].bells).slice();
+  const defaultSettings = () => ({
+    ...DEFAULTS, customBells: DEFAULTS.customBells.slice(), bells: PRESETS[DEFAULTS.preset].bells.slice(),
+  });
+
   function loadSettings() {
-    let s = {};
-    try { s = JSON.parse(localStorage.getItem(STORE_SETTINGS)) || {}; } catch (_) { s = {}; }
-    const out = { ...DEFAULTS, bells: DEFAULTS.bells.slice() };
-    if (Array.isArray(s.bells)) {
-      const b = s.bells.slice(0, MAX_BELLS).map(Number).filter(Number.isFinite)
-        .map((v) => clamp(Math.round(v), 0, MAX_SEC));
-      if (b.length) out.bells = b;
+    let s = readJSON(STORE_SETTINGS);
+    if (!s) {
+      // 前の版の保存内容からは、音量・間隔・音色・表示だけを引き継ぐ（ベルの時間は新しい初期設定にする）
+      const old = readJSON(STORE_SETTINGS_OLD) || {};
+      s = { volume: old.volume, gap: old.gap, tone: old.tone, view: old.view };
     }
+    const out = defaultSettings();
+    const cb = cleanBells(s.customBells);
+    if (cb.length) out.customBells = cb;
+    if (s.preset === CUSTOM || PRESETS[s.preset]) out.preset = s.preset;
+    out.bells = (out.preset === CUSTOM ? out.customBells : PRESETS[out.preset].bells).slice();
     if (Number.isFinite(s.volume)) out.volume = clamp(s.volume, 0, 1);
     if (Number.isFinite(s.gap)) out.gap = clamp(s.gap, 0.3, 1.2);
     if (TONES[s.tone]) out.tone = s.tone;
@@ -123,10 +146,24 @@
   }
 
   // ベルを 1 回打つ音を、時刻 t に予約する
+  // 余韻の長さ：打ってから STRIKE_HOLD 秒は鳴らし、そのあと時定数 STRIKE_RELEASE 秒で素早く消す
+  // （0.6 秒ほどでほぼ無音。手でベルを押さえて止めたような音）
+  const STRIKE_HOLD = 0.28;
+  const STRIKE_RELEASE = 0.07;
+  const STRIKE_END = STRIKE_HOLD + STRIKE_RELEASE * 8;
+
   function buildStrike(ctx, dest, t, tone, noise) {
     const nodes = [];
     const sum = tone.partials.reduce((s, p) => s + p[1], 0);
     const scale = 0.6 / sum;
+    const damp = ctx.createGain();
+    damp.gain.setValueAtTime(1, t);
+    damp.gain.setValueAtTime(1, t + STRIKE_HOLD);
+    damp.gain.setTargetAtTime(0, t + STRIKE_HOLD, STRIKE_RELEASE);
+    damp.connect(dest);
+    nodes.push(damp);
+    let last = null;
+    let lastStop = -1;
     for (const [ratio, amp, decay] of tone.partials) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -136,12 +173,15 @@
       g.gain.linearRampToValueAtTime(amp * scale, t + 0.003);
       g.gain.setTargetAtTime(0, t + 0.003, decay);
       osc.connect(g);
-      g.connect(dest);
+      g.connect(damp);
       osc.onended = () => { osc.disconnect(); g.disconnect(); };
       osc.start(t);
-      osc.stop(t + 0.003 + decay * 7);
+      const stopAt = t + Math.min(STRIKE_END, 0.003 + decay * 7);
+      osc.stop(stopAt);
       nodes.push(osc, g);
+      if (stopAt > lastStop) { lastStop = stopAt; last = osc; }
     }
+    if (last) last.addEventListener('ended', () => damp.disconnect());
     if (noise && tone.click > 0) {   // 打った瞬間の「カッ」という音
       const src = ctx.createBufferSource();
       const bp = ctx.createBiquadFilter();
@@ -298,7 +338,7 @@
     volume: $('volume'), volumeOut: $('volumeOut'), gap: $('gap'), gapOut: $('gapOut'),
     tone: $('tone'), toneTest: $('toneTest'), audioWarn: $('audioWarn'), wakeStatus: $('wakeStatus'),
     resetSettings: $('resetSettings'), flash: $('flash'), toast: $('toast'),
-    toSettings: $('toSettings'), settings: $('settings'),
+    preset: $('preset'), presetQuick: $('presetQuick'), settings: $('settings'),
   };
 
   // ===== 操作 =====
@@ -343,6 +383,21 @@
     animateBell();
   }
 
+  // ベルの時間を手で変えたとき（入力・追加・削除）：カスタムの設定として保存する
+  function bellsEdited(structural) {
+    settings.preset = CUSTOM;
+    settings.customBells = settings.bells.slice();
+    onBellsChanged(structural);
+  }
+
+  // プルダウンで設定を選んだとき
+  function applyPreset(key) {
+    if (key !== CUSTOM && !PRESETS[key]) return;
+    settings.preset = key;
+    settings.bells = presetBells(key);
+    onBellsChanged(true);
+  }
+
   // ベルの時間を変えたとき：今の経過時間より前のベルは「済み」、後のベルは予約し直す
   function onBellsChanged(structural) {
     cancelPending(true);
@@ -353,7 +408,7 @@
     saveSettings();
     if (structural) renderBellList();
     renderMarkers();
-    renderSummary();
+    renderPresetSelects();
     renderOrderWarn();
     tick();
   }
@@ -505,8 +560,34 @@
     el.addBell.disabled = n >= MAX_BELLS;
   }
 
-  function renderSummary() {
-    el.toSettings.textContent = 'ベル ' + settings.bells.map(fmt).join('・') + '　変更 ▼';
+  // プルダウンの項目名：「卒研発表用設定（8・10・12分）」のように時間も添える
+  function timesLabel(bells) {
+    const shown = bells.slice(0, 5);
+    const wholeMin = shown.every((t) => t % 60 === 0);
+    const parts = shown.map((t) => (wholeMin ? String(t / 60) : `${Math.floor(t / 60)}:${pad2(t % 60)}`));
+    return parts.join('・') + (wholeMin ? '分' : '') + (bells.length > 5 ? '…' : '');
+  }
+  function presetLabel(key) {
+    return key === CUSTOM
+      ? `カスタム（${timesLabel(settings.customBells)}）`
+      : `${PRESETS[key].name}（${timesLabel(PRESETS[key].bells)}）`;
+  }
+  const presetKeys = () => [...Object.keys(PRESETS), CUSTOM];
+  function buildPresetOptions() {
+    for (const sel of [el.preset, el.presetQuick]) {
+      sel.textContent = '';
+      for (const key of presetKeys()) {
+        const o = document.createElement('option');
+        o.value = key;
+        sel.appendChild(o);
+      }
+    }
+  }
+  function renderPresetSelects() {
+    for (const sel of [el.preset, el.presetQuick]) {
+      for (const o of sel.options) setText(o, presetLabel(o.value));
+      if (sel.value !== settings.preset) sel.value = settings.preset;
+    }
   }
 
   function renderMarkers() {
@@ -546,7 +627,7 @@
     ssEl.value = pad2(total % 60);
     if (settings.bells[i] === total) return;
     settings.bells[i] = total;
-    onBellsChanged(false);
+    bellsEdited(false);
   }
 
   el.bellList.addEventListener('input', (ev) => {
@@ -585,14 +666,14 @@
     } else if (btn.classList.contains('del')) {
       if (settings.bells.length <= 1) return;
       settings.bells.splice(i, 1);
-      onBellsChanged(true);
+      bellsEdited(true);
     }
   });
   el.addBell.addEventListener('click', () => {
     if (settings.bells.length >= MAX_BELLS) return;
     const lastT = settings.bells[settings.bells.length - 1] || 0;
     settings.bells.push(clamp(lastT + 60, 0, MAX_SEC));
-    onBellsChanged(true);
+    bellsEdited(true);
   });
 
   // ===== 音と表示の設定 =====
@@ -643,7 +724,7 @@
   }
   el.resetSettings.addEventListener('click', () => {
     if (!window.confirm('ベルの時間・音量・音色などを初期状態に戻しますか？')) return;
-    settings = { ...DEFAULTS, bells: DEFAULTS.bells.slice() };
+    settings = defaultSettings();
     applySettingsToUI();
     audio.setVolume(settings.volume);
     onBellsChanged(true);
@@ -653,8 +734,13 @@
   el.startBtn.addEventListener('click', toggleStart);
   el.resetBtn.addEventListener('click', requestReset);
   el.audioWarn.addEventListener('click', () => { audio.unlock(); tick(); });
-  el.toSettings.addEventListener('click', () => {
-    el.settings.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  el.preset.addEventListener('change', () => applyPreset(el.preset.value));
+  // スマホでベルの下のプルダウンから「カスタム」を選んだら、時間を変える欄へ移る
+  el.presetQuick.addEventListener('change', () => {
+    applyPreset(el.presetQuick.value);
+    if (settings.preset === CUSTOM) {
+      el.settings.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
   });
 
   // ベルの絵：押した瞬間に鳴らす（click を待つと遅れるため pointerdown を使う）
@@ -788,7 +874,8 @@
   applySettingsToUI();
   renderBellList();
   renderMarkers();
-  renderSummary();
+  buildPresetOptions();
+  renderPresetSelects();
   renderOrderWarn();
   renderWake();
   tick();

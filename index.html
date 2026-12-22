@@ -16,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="発表ベル">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body data-state="idle">
   <div id="flash" aria-hidden="true"></div>
@@ -88,7 +88,7 @@
             <span class="only-pointer">ベルをクリック、または <kbd>Space</kbd>・<kbd>B</kbd> キーで鳴らす</span>
             <span class="only-touch">ベルをタップすると鳴ります</span>
           </p>
-          <button id="toSettings" class="to-settings" type="button"></button>
+          <select id="presetQuick" class="preset-quick" aria-label="ベルの時間の設定"></select>
         </div>
       </div>
     </section>
@@ -96,7 +96,8 @@
     <aside class="panel" id="settings" aria-label="設定">
       <section>
         <h2>ベルの時間</h2>
-        <p class="note">スタートからの経過時間です。第 n ベルでは n 回鳴ります。</p>
+        <select id="preset" class="preset-select" aria-label="ベルの時間の設定"></select>
+        <p class="note">スタートからの経過時間です。第 n ベルでは n 回鳴ります。時間を書き換えると「カスタム」になります（カスタムの時間は保存され、プルダウンでいつでも呼び出せます）。</p>
         <ol class="bell-list" id="bellList"></ol>
         <p id="orderWarn" class="note warn-text" hidden></p>
         <button id="addBell" class="add" type="button">＋ ベルを追加</button>
@@ -146,6 +147,6 @@
 
   <button id="audioWarn" class="warn-banner" type="button" hidden>音が止まっています。ここをタップ（クリック）すると鳴るようになります</button>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

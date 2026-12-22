@@ -205,7 +205,7 @@ body[data-state="paused"] .clock-time { animation: pulse 1.6s ease-in-out infini
 .controls button { flex: 1; min-height: 54px; font-size: 1.15rem; }
 
 /* ---------- ベル ---------- */
-.bell-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bell-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 .bell {
   width: min(70vw, 300px);
   aspect-ratio: 200 / 170;
@@ -252,17 +252,16 @@ body[data-state="paused"] .clock-time { animation: pulse 1.6s ease-in-out infini
   100% { opacity: 0; }
 }
 .bell-hint { margin: 0; color: var(--muted); font-size: .95rem; text-align: center; }
-.to-settings {
+.preset-select { width: 100%; margin: 4px 0 10px; }
+.preset-quick {
   margin-top: 10px;
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: .9rem;
-  font-weight: 500;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 1rem;              /* 16px 以上にして iPhone の自動拡大を防ぐ */
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  background: transparent;
-  border-color: var(--line);
   border-radius: 999px;
+  background: var(--surface-2);
 }
 
 /* ---------- 合図（全画面の光・上部の表示） ---------- */
@@ -418,7 +417,7 @@ select {
   .panel { border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; padding-left: 20px; padding-right: 20px; }
   .clock-time { font-size: clamp(6rem, min(13vw, 24vh), 14rem); }
   .bell { width: clamp(170px, min(20vw, 28vh), 280px); }
-  .to-settings { display: none; }
+  .preset-quick { display: none; }
 }
 
 /* ---------- スマホを横にしたとき（高さが低い画面） ---------- */
@@ -437,7 +436,7 @@ select {
 /* ---------- 大きく表示 ---------- */
 body.focus .panel { display: none; }
 body.focus #toast { top: calc(12px + env(safe-area-inset-top)); }
-body.focus .to-settings { display: none; }
+body.focus .preset-quick { display: none; }
 body.focus .app { grid-template-columns: minmax(0, 1fr); }
 body.focus .brand { visibility: hidden; }
 body.focus .clock-time { font-size: min(24vw, 38vh); }
